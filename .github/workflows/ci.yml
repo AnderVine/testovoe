@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+
+# Токену сборки достаточно чтения кода
+permissions:
+  contents: read
+
+# Новый пуш в ветку отменяет предыдущий незавершённый прогон
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - run: docker compose run --rm app ./vendor/bin/pint --test
+
+  phpstan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - run: docker compose run --rm app ./vendor/bin/phpstan analyse --memory-limit=1G
+
+  openapi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker run --rm -v ${{ github.workspace }}/docs:/spec:ro redocly/cli@sha256:f76de516974cf10e616a773e874857571caab68d5058cd1a1a4ca5cff02b215e lint --config /spec/redocly.yaml /spec/openapi.yaml # 2.43.2
+
+  # Тест без слоевой группы не попал бы ни в одну джобу с тестами и молча выпал бы из сборки
+  test-groups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - run: docker compose run --rm app php artisan test --exclude-group=Validator --exclude-group=WebApi --exclude-group=Job --exclude-group=Command --exclude-group=Service 2>&1 | grep -q "No tests found"
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [ Validator, WebApi, Job, Command, Service ]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build
+      - run: docker compose run --rm app php artisan test --parallel --stop-on-failure --group=${{ matrix.group }}

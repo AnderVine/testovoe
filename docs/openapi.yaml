@@ -1,0 +1,341 @@
+openapi: 3.1.0
+
+info:
+  title: Сервис уведомлений
+  version: '1.0'
+  description: Отправка уведомлений пользователям через каналы и отчёты по доставке.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Локальное окружение
+
+tags:
+  - name: Уведомления
+    description: Создание уведомлений и просмотр статусов
+  - name: Отчёты
+    description: Отчёт по доставке за период
+
+paths:
+  /api/notifications:
+    post:
+      tags: [ Уведомления ]
+      summary: Создать уведомление
+      operationId: notificationStore
+      description: >-
+        Уведомление создаётся в статусе pending, отправка идёт в очереди.
+        Повтор запроса с тем же Idempotency-Key возвращает уже созданное уведомление и код 200.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ user_id, channel, message ]
+              properties:
+                user_id:
+                  type: integer
+                  example: 1
+                channel:
+                  $ref: '#/components/schemas/Channel'
+                message:
+                  type: string
+                  maxLength: 500
+                  example: Заказ собран
+      responses:
+        '201':
+          description: Уведомление создано
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '200':
+          description: Повтор запроса с тем же Idempotency-Key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    get:
+      tags: [ Уведомления ]
+      summary: История уведомлений пользователя
+      operationId: notificationIndex
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: integer
+            example: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/NotificationStatus'
+        - name: channel
+          in: query
+          schema:
+            $ref: '#/components/schemas/Channel'
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Страница истории
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Notification'
+                  - $ref: '#/components/schemas/Pagination'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/notifications/{id}:
+    get:
+      tags: [ Уведомления ]
+      summary: Статус уведомления
+      operationId: notificationShow
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Уведомление
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/reports:
+    post:
+      tags: [ Отчёты ]
+      summary: Запросить отчёт за период
+      operationId: reportStore
+      description: Отчёт готовится в очереди, файл доступен после перехода в статус ready.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ user_id, period_from, period_to ]
+              properties:
+                user_id:
+                  type: integer
+                  example: 1
+                period_from:
+                  type: string
+                  format: date
+                  example: '2026-07-01'
+                period_to:
+                  type: string
+                  format: date
+                  example: '2026-07-31'
+      responses:
+        '202':
+          description: Отчёт принят в работу
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Report'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/reports/{id}:
+    get:
+      tags: [ Отчёты ]
+      summary: Статус отчёта
+      operationId: reportShow
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Отчёт
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Report'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/reports/{id}/download:
+    get:
+      tags: [ Отчёты ]
+      summary: Скачать файл отчёта
+      operationId: reportDownload
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Файл xlsx
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename=report_1.xlsx
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '409':
+          description: Отчёт ещё не готов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    Channel:
+      type: string
+      enum: [ email, telegram ]
+
+    NotificationStatus:
+      type: string
+      enum: [ pending, sent, failed ]
+
+    ReportStatus:
+      type: string
+      enum: [ pending, processing, ready, failed ]
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        channel:
+          $ref: '#/components/schemas/Channel'
+        message:
+          type: string
+        status:
+          $ref: '#/components/schemas/NotificationStatus'
+        status_label:
+          type: string
+          example: В обработке
+        attempts:
+          type: integer
+        last_error:
+          type: [ string, 'null' ]
+        sent_at:
+          type: [ string, 'null' ]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        period_from:
+          type: string
+          format: date
+        period_to:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        status_label:
+          type: string
+          example: Готов
+        error:
+          type: [ string, 'null' ]
+        completed_at:
+          type: [ string, 'null' ]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        links:
+          type: object
+        meta:
+          type: object
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+  responses:
+    NotFound:
+      description: Не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ValidationError:
+      description: Ошибка валидации
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
