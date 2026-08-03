@@ -1,0 +1,66 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    image: notifications-app
+    environment:
+      RUN_MIGRATIONS: 'true'
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      - db
+      - redis
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - '${APP_PORT:-8080}:80'
+    volumes:
+      - .:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+
+  worker:
+    image: notifications-app
+    command: php artisan queue:work --queue=notifications,reports --sleep=1
+    volumes:
+      - .:/var/www/html
+    restart: unless-stopped
+    depends_on:
+      - app
+
+  scheduler:
+    image: notifications-app
+    command: php artisan schedule:work
+    volumes:
+      - .:/var/www/html
+    restart: unless-stopped
+    depends_on:
+      - app
+
+  swagger:
+    image: swaggerapi/swagger-ui:v5.32.11
+    ports:
+      - '${SWAGGER_PORT:-8081}:8080'
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+    volumes:
+      - ./docs:/spec:ro
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: secret
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  redis:
+    image: redis:7-alpine
+
+volumes:
+  db-data:

@@ -1,0 +1,8 @@
+extends:
+  - recommended
+
+rules:
+  # Сервис открытый, схем авторизации в нём нет
+  security-defined: off
+  # Сервер один и локальный
+  no-server-example.com: off

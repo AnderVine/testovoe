@@ -1,0 +1,6 @@
+# Оверрайд для CI: код и зависимости берутся из образа, миграции основной базы не нужны
+services:
+  app:
+    volumes: !reset []
+    environment:
+      RUN_MIGRATIONS: 'false'

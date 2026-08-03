@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Validator">
+            <directory>tests/Unit/FormRequests</directory>
+        </testsuite>
+        <testsuite name="WebApi">
+            <directory>tests/Feature/Http</directory>
+        </testsuite>
+        <testsuite name="Job">
+            <directory>tests/Feature/Jobs</directory>
+        </testsuite>
+        <testsuite name="Command">
+            <directory>tests/Feature/Commands</directory>
+        </testsuite>
+        <testsuite name="Service">
+            <directory>tests/Feature/Services</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <!-- Остальные настройки тестов лежат в .env.testing, который Laravel подхватывает по этому значению -->
+        <env name="APP_ENV" value="testing"/>
+    </php>
+</phpunit>

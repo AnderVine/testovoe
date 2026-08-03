@@ -1,0 +1,50 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{yml,yaml}]
+indent_size = 2
+
+# Свойства с префиксом ij_ читают IDE от JetBrains. Они повторяют то, что делает Pint,
+# чтобы форматирование в редакторе не спорило с проверкой стиля в CI.
+[*.php]
+max_line_length = 160
+ij_continuation_indent_size = 4
+ij_php_new_line_after_php_opening_tag = true
+ij_php_blank_lines_after_opening_tag = 1
+ij_php_blank_lines_after_package = 1
+ij_php_blank_lines_between_imports = 1
+ij_php_lower_case_boolean_const = true
+ij_php_lower_case_null_const = true
+ij_php_else_if_style = combine
+ij_php_if_brace_force = always
+ij_php_while_brace_force = always
+ij_php_do_while_brace_force = always
+ij_php_for_brace_force = always
+ij_php_keep_blank_lines_after_lbrace = 0
+ij_php_keep_blank_lines_before_rbrace = 0
+ij_php_keep_rparen_and_lbrace_on_one_line = true
+ij_php_keep_simple_methods_in_one_line = true
+ij_php_align_multiline_parameters = false
+ij_php_align_multiline_extends_list = true
+ij_php_extends_list_wrap = on_every_item
+ij_php_call_parameters_wrap = on_every_item
+ij_php_call_parameters_new_line_after_left_paren = true
+ij_php_call_parameters_right_paren_on_new_line = true
+ij_php_method_parameters_wrap = on_every_item
+ij_php_method_parameters_new_line_after_left_paren = true
+ij_php_method_parameters_right_paren_on_new_line = true
+ij_php_array_initializer_wrap = on_every_item
+ij_php_array_initializer_new_line_after_left_brace = true
+ij_php_array_initializer_right_brace_on_new_line = true
+ij_php_for_statement_new_line_after_left_paren = true
+ij_php_for_statement_right_paren_on_new_line = true
