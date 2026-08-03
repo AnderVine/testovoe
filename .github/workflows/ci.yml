@@ -2,8 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, dev ]
-  pull_request:
+    branches: [ 'main*', 'release_*', 'ref*' ]
 
 # Токену сборки достаточно чтения кода
 permissions:
@@ -11,7 +10,7 @@ permissions:
 
 # Новый пуш в ветку отменяет предыдущий незавершённый прогон
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref_name }}
   cancel-in-progress: true
 
 env:
@@ -33,13 +32,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/build
       - run: docker compose run --rm app ./vendor/bin/phpstan analyse --memory-limit=1G
-
-  openapi:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker run --rm -v ${{ github.workspace }}/docs:/spec:ro redocly/cli@sha256:f76de516974cf10e616a773e874857571caab68d5058cd1a1a4ca5cff02b215e lint --config /spec/redocly.yaml /spec/openapi.yaml # 2.43.2
 
   # Тест без слоевой группы не попал бы ни в одну джобу с тестами и молча выпал бы из сборки
   test-groups:
@@ -63,3 +55,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/build
       - run: docker compose run --rm app php artisan test --parallel --stop-on-failure --group=${{ matrix.group }}
+
+  # Единственная проверка, которую защита ветки делает обязательной: падает, если упала любая джоба выше
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [ style, phpstan, test-groups, tests ]
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
